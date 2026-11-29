@@ -1,6 +1,8 @@
 package neb.ai.rag;
 
+import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.loader.RetrievedChunk;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -11,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @Service
@@ -19,10 +22,42 @@ public class RagAnswerService {
     private final HttpClient httpClient;
     private final URI chatEndpoint;
     private final String model;
+    private final boolean think;
+    private final double temperature;
+    private final int numCtx;
+    private final int numPredict;
+
+    @Autowired
+    public RagAnswerService(RagProperties properties) {
+        this(
+                Objects.requireNonNull(properties, "properties cannot be null").llm().baseUrl(),
+                properties.llm().model(),
+                properties.llm().think(),
+                properties.llm().temperature(),
+                properties.llm().numCtx(),
+                properties.llm().numPredict()
+        );
+    }
 
     public RagAnswerService(String ollamaBaseUrl, String model) {
+        this(ollamaBaseUrl, model, false, 0.2, 4096, 400);
+    }
+
+    public RagAnswerService(
+            String ollamaBaseUrl,
+            String model,
+            boolean think,
+            double temperature,
+            int numCtx,
+            int numPredict
+    ) {
         Objects.requireNonNull(ollamaBaseUrl, "ollamaBaseUrl cannot be null");
         this.model = Objects.requireNonNull(model, "model cannot be null");
+        this.think = think;
+        this.temperature = temperature;
+        this.numCtx = numCtx;
+        this.numPredict = numPredict;
+
         String normalizedBase = ollamaBaseUrl.endsWith("/")
                 ? ollamaBaseUrl.substring(0, ollamaBaseUrl.length() - 1)
                 : ollamaBaseUrl;
@@ -40,11 +75,11 @@ public class RagAnswerService {
 
         String context = buildContext(chunks);
         String systemPrompt = """
-                You are a technical assistant answering questions strictly from the provided PDF context.
+                You are a technical assistant answering questions strictly from the provided document context.
                 Rules:
                 1. Rely only on facts present in the CONTEXT blocks below.
                 2. Do not guess or invent facts outside the context. If the answer is not in the context, state that clearly.
-                3. Mention relevant page numbers when referencing information.
+                3. Mention relevant source names and page numbers when referencing information.
                 4. Write a clear, concise, well-structured answer in the same language as the user's question.
                 """;
 
@@ -55,11 +90,12 @@ public class RagAnswerService {
                 CONTEXT:
                 %s
                 """.formatted(question, context);
+
         String requestBody = """
                 {
                   "model": "%s",
                   "stream": false,
-                  "think": false,
+                  "think": %s,
                   "messages": [
                     {
                       "role": "system",
@@ -71,17 +107,20 @@ public class RagAnswerService {
                     }
                   ],
                   "options": {
-                    "temperature": 0.2,
-                    "num_ctx": 4096,
-                    "num_predict": 400
+                    "temperature": %s,
+                    "num_ctx": %d,
+                    "num_predict": %d
                   }
                 }
                 """.formatted(
                 escapeJson(model),
+                think,
                 escapeJson(systemPrompt),
-                escapeJson(userPrompt)
+                escapeJson(userPrompt),
+                formatDouble(temperature),
+                numCtx,
+                numPredict
         );
-
 
         HttpRequest request = HttpRequest.newBuilder(chatEndpoint)
                 .header("Content-Type", "application/json")
@@ -108,13 +147,18 @@ public class RagAnswerService {
             RetrievedChunk chunk = chunks.get(i);
             String cleanedText = chunk.text().replaceAll("\\s+", " ").trim();
             sb.append("[Parça ").append(i + 1)
+                    .append(" | Kaynak ").append(chunk.sourceName())
                     .append(" | Sayfa ").append(chunk.pageNumber())
-                    .append(" | Skor ").append(String.format(java.util.Locale.US, "%.4f", chunk.score()))
+                    .append(" | Skor ").append(String.format(Locale.US, "%.4f", chunk.score()))
                     .append("]\n")
                     .append(cleanedText)
                     .append("\n\n");
         }
         return sb.toString().trim();
+    }
+
+    private static String formatDouble(double value) {
+        return Double.toString(value);
     }
 
     private static String escapeJson(String value) {
@@ -139,23 +183,8 @@ public class RagAnswerService {
         return out.toString();
     }
 
-    // Ollama /api/chat yanıtından "message": { ..., "content": "..." } alanını ayıklar.
-    // Projende Jackson/Gson varsa doğrudan JSON parser kullanman daha sağlam olur.
     private static String extractAssistantContent(String json) {
-        int messageIdx = json.indexOf("\"message\"");
-        if (messageIdx < 0) {
-            throw new IllegalStateException("Beklenmeyen Ollama yanıtı: " + json);
-        }
-        int contentKeyIdx = json.indexOf("\"content\"", messageIdx);
-        if (contentKeyIdx < 0) {
-            throw new IllegalStateException("Yanıtta 'content' alanı bulunamadı: " + json);
-        }
-        int colonIdx = json.indexOf(':', contentKeyIdx + "\"content\"".length());
-        int firstQuoteIdx = json.indexOf('"', colonIdx + 1);
-        if (firstQuoteIdx < 0) {
-            throw new IllegalStateException("Yanıttaki 'content' değeri okunamadı: " + json);
-        }
-
+        int firstQuoteIdx = getFirstQuoteIdx(json);
         StringBuilder sb = new StringBuilder();
         boolean escaped = false;
         for (int i = firstQuoteIdx + 1; i < json.length(); i++) {
@@ -189,5 +218,22 @@ public class RagAnswerService {
             }
         }
         throw new IllegalStateException("JSON string sonu bulunamadı: " + json);
+    }
+
+    private static int getFirstQuoteIdx(String json) {
+        int messageIdx = json.indexOf("\"message\"");
+        if (messageIdx < 0) {
+            throw new IllegalStateException("Beklenmeyen Ollama yanıtı: " + json);
+        }
+        int contentKeyIdx = json.indexOf("\"content\"", messageIdx);
+        if (contentKeyIdx < 0) {
+            throw new IllegalStateException("Yanıtta 'content' alanı bulunamadı: " + json);
+        }
+        int colonIdx = json.indexOf(':', contentKeyIdx + "\"content\"".length());
+        int firstQuoteIdx = json.indexOf('"', colonIdx + 1);
+        if (firstQuoteIdx < 0) {
+            throw new IllegalStateException("Yanıttaki 'content' değeri okunamadı: " + json);
+        }
+        return firstQuoteIdx;
     }
 }

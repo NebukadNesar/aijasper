@@ -10,7 +10,7 @@ import java.util.Arrays;
 
 public class MiniLLMService {
     static void download() {
-        ModelAssetDownloader downloader = new ModelAssetDownloader(Path.of("resources"));
+        ModelAssetDownloader downloader = new ModelAssetDownloader(Path.of("foreingresources"));
         try {
             downloader.downloadIfMissing();
             downloader.checkStatus();
@@ -20,8 +20,8 @@ public class MiniLLMService {
     }
 
     static void main(String[] args) throws Exception {
-        Path vocabPath = Path.of("resources", "vocab.txt");
-        Path modelPath = Path.of("resources", "onnx", "model.onnx");
+        Path vocabPath = Path.of("foreingresources", "vocab.txt");
+        Path modelPath = Path.of("foreingresources", "onnx", "model.onnx");
 
         TokenizerService tokenizer = new TokenizerService(vocabPath);
 

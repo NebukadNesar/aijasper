@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.OrtSession.Result;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.nio.LongBuffer;
@@ -14,6 +15,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import neb.ai.configuration.RagProperties;
+
 @Service
 public class MiniLmEmbeddingService implements AutoCloseable {
 
@@ -22,6 +25,13 @@ public class MiniLmEmbeddingService implements AutoCloseable {
     private final OrtEnvironment env;
     private final OrtSession session;
     private final Set<String> inputNames;
+
+    @Autowired
+    public MiniLmEmbeddingService(RagProperties properties) throws OrtException {
+        this(Objects.requireNonNull(properties, "properties cannot be null")
+                .embedding()
+                .modelPath());
+    }
 
     public MiniLmEmbeddingService(Path modelPath) throws OrtException {
         Objects.requireNonNull(modelPath, "modelPath cannot be null");
@@ -126,7 +136,11 @@ public class MiniLmEmbeddingService implements AutoCloseable {
 
     @Override
     public void close() throws OrtException {
-        session.close();
-        env.close();
+        if (session != null) {
+            session.close();
+        }
+        if (env != null) {
+            env.close();
+        }
     }
 }

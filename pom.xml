@@ -22,7 +22,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <onnxruntime.version>1.18.0</onnxruntime.version>
+        <onnxruntime.version>1.32.0</onnxruntime.version>
         <pdfbox.version>3.0.8</pdfbox.version>
     </properties>
 

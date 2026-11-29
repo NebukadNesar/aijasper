@@ -42,7 +42,7 @@ public record RagProperties(
             String indexFileName
     ) {
         public Path resolveIndexPath() {
-            Path dir = indexDir != null ? indexDir : Path.of("../demo/AIJaper/resources");
+            Path dir = indexDir != null ? indexDir : Path.of("../rag-apps/AIJaper/foreingresources");
             String file = (indexFileName != null && !indexFileName.isBlank())
                     ? indexFileName
                     : "aijasper-index.ragidx";
