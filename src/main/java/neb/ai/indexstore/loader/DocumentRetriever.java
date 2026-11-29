@@ -6,6 +6,7 @@ import neb.ai.embedding.EncodedInput;
 import neb.ai.embedding.MiniLmEmbeddingService;
 import neb.ai.embedding.TokenizerService;
 import neb.ai.indexstore.IndexedDocumentChunk;
+import neb.ai.similarty.SimilarityCalculator;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ public class DocumentRetriever {
 
         List<RetrievedChunk> scored = new ArrayList<>(indexedChunks.size());
         for (IndexedDocumentChunk chunk : indexedChunks) {
-            float score = dotProduct(questionVector, chunk.embedding());
+            float score = SimilarityCalculator.dotProduct(questionVector, chunk.embedding());
             scored.add(new RetrievedChunk(
                     chunk.sourceName(),
                     chunk.pageNumber(),
@@ -68,16 +69,4 @@ public class DocumentRetriever {
         return List.copyOf(scored.subList(0, limit));
     }
 
-    public static float dotProduct(float[] a, float[] b) {
-        if (a.length != b.length) {
-            throw new IllegalArgumentException(
-                    "Vector dimensions must match: " + a.length + " vs " + b.length
-            );
-        }
-        double sum = 0.0;
-        for (int i = 0; i < a.length; i++) {
-            sum += (double) a[i] * b[i];
-        }
-        return (float) sum;
-    }
 }
