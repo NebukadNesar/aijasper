@@ -1,10 +1,9 @@
-package org.example.rag;
+package neb.ai.rag;
 
 import ai.onnxruntime.OrtException;
-import org.example.rag.DocumentIngestionService;
-import org.example.rag.DocumentIngestionService.IndexedDocumentChunk;
-import org.example.rag.PdfChunkLoader;
-import org.example.rag.PdfChunkLoader.DocumentChunk;
+import neb.ai.rag.DocumentIngestionService.IndexedDocumentChunk;
+import neb.ai.rag.PdfChunkLoader.DocumentChunk;
+import org.springframework.stereotype.Component;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -19,12 +18,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+@Component
 public class IndexStore {
 
     private static final int MAGIC = 0x52414749; // "RAGI"
     private static final int VERSION = 1;
     private static final Path DEFAULT_RESOURCES_DIR =
-            Path.of("..", "demo", "AIJaper", "resources");
+            Path.of("..", "demo", "AIJaper", "foreingresources");
 
     private final Path resourcesDir;
 

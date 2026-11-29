@@ -1,4 +1,4 @@
-package org.example.asset;
+package neb.ai.asset;
 
 import java.io.IOException;
 import java.io.InputStream;

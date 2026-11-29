@@ -1,8 +1,8 @@
-package org.example.runner;
+package neb.ai.runner;
 
-import org.example.asset.ModelAssetDownloader;
-import org.example.embedding.MiniLmEmbeddingService;
-import org.example.embedding.TokenizerService;
+import neb.ai.asset.ModelAssetDownloader;
+import neb.ai.embedding.MiniLmEmbeddingService;
+import neb.ai.embedding.TokenizerService;
 
 import java.io.IOException;
 import java.nio.file.Path;

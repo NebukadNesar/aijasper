@@ -1,4 +1,4 @@
-package org.example.embedding;
+package neb.ai.embedding;
 
 import java.io.BufferedReader;
 import java.io.IOException;

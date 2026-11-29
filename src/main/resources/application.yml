@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: aijaper
+
+rag:
+  storage:
+    documents-dir: "./data/docs"
+    foreign-resources-dir: "./data/foreign-resources"
+    index-dir: "./data/index"
+    index-file-name: "aijasper-index.ragidx"
+
+  chunking:
+    words-per-chunk: 180
+    overlap: 30
+
+  embedding:
+    model-path: "./models/model.onnx"
+    vocab-path: "./models/vocab.txt"
+    max-seq-length: 256
+
+  retrieval:
+    top-k: 4
+
+  llm:
+    base-url: "http://localhost:11434"
+    model: "qwen3:8b"
+    think: false
+    temperature: 0.2
+    num-ctx: 4096
+    num-predict: 400
+
+

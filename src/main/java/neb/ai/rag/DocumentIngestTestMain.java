@@ -1,7 +1,7 @@
-package org.example.rag;
+package neb.ai.rag;
 
-import org.example.embedding.MiniLmEmbeddingService;
-import org.example.embedding.TokenizerService;
+import neb.ai.embedding.MiniLmEmbeddingService;
+import neb.ai.embedding.TokenizerService;
 
 import java.nio.file.Path;
 import java.util.List;

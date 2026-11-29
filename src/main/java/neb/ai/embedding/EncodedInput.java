@@ -1,4 +1,4 @@
-package org.example.embedding;
+package neb.ai.embedding;
 
 public record EncodedInput(
         long[] inputIds,

@@ -1,14 +1,16 @@
-package org.example.rag;
+package neb.ai.rag;
 
 import ai.onnxruntime.OrtException;
-import org.example.embedding.EncodedInput;
-import org.example.embedding.MiniLmEmbeddingService;
-import org.example.embedding.TokenizerService;
+import neb.ai.embedding.EncodedInput;
+import neb.ai.embedding.MiniLmEmbeddingService;
+import neb.ai.embedding.TokenizerService;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+@Component
 public class DocumentIngestionService {
 
     public record IndexedDocumentChunk(

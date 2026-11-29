@@ -1,10 +1,11 @@
-package org.example.embedding;
+package neb.ai.embedding;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.OrtSession.Result;
+import org.springframework.stereotype.Service;
 
 import java.nio.LongBuffer;
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+@Service
 public class MiniLmEmbeddingService implements AutoCloseable {
 
     public static final int EMBEDDING_DIM = 384;

@@ -1,4 +1,4 @@
-package org.example.runner;
+package neb.ai.runner;
 
 import ai.onnxruntime.*;
 

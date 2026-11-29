@@ -1,6 +1,7 @@
-package org.example.rag;
+package neb.ai.rag;
 
-import org.example.rag.DocumentRetriever.RetrievedChunk;
+import neb.ai.rag.DocumentRetriever.RetrievedChunk;
+import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.net.URI;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
+@Service
 public class RagAnswerService {
 
     private final HttpClient httpClient;
