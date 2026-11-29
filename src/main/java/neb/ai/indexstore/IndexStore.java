@@ -1,8 +1,11 @@
-package neb.ai.rag;
+package neb.ai.indexstore;
 
 import ai.onnxruntime.OrtException;
-import neb.ai.rag.DocumentIngestionService.IndexedDocumentChunk;
-import neb.ai.rag.PdfChunkLoader.DocumentChunk;
+import neb.ai.configuration.RagProperties;
+import neb.ai.embedding.EncodedInput;
+import neb.ai.embedding.MiniLmEmbeddingService;
+import neb.ai.embedding.TokenizerService;
+import neb.ai.indexstore.loader.DocumentChunk;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedInputStream;
@@ -22,63 +25,51 @@ import java.util.Objects;
 public class IndexStore {
 
     private static final int MAGIC = 0x52414749; // "RAGI"
-    private static final int VERSION = 1;
-    private static final Path DEFAULT_RESOURCES_DIR =
-            Path.of("..", "demo", "AIJaper", "foreingresources");
+    private static final int VERSION = 2;
 
-    private final Path resourcesDir;
+    private final RagProperties properties;
+    private final DocumentIngestionService ingestionService;
+    private final MiniLmEmbeddingService embeddingService;
+    private final TokenizerService tokenizerService;
 
-    public IndexStore() {
-        this(DEFAULT_RESOURCES_DIR);
+    public IndexStore(
+            RagProperties properties,
+            DocumentIngestionService ingestionService,
+            MiniLmEmbeddingService embeddingService,
+            TokenizerService tokenizerService
+    ) {
+        this.properties = Objects.requireNonNull(properties, "properties cannot be null");
+        this.ingestionService = Objects.requireNonNull(ingestionService, "ingestionService cannot be null");
+        this.embeddingService = Objects.requireNonNull(embeddingService, "embeddingService cannot be null");
+        this.tokenizerService = Objects.requireNonNull(tokenizerService, "tokenizerService cannot be null");
     }
 
-    public IndexStore(Path resourcesDir) {
-        this.resourcesDir = Objects.requireNonNull(resourcesDir, "resourcesDir cannot be null");
+    public Path getIndexPath() {
+        return properties.storage().resolveIndexPath();
     }
 
-    public Path getResourcesDir() {
-        return resourcesDir;
-    }
-
-    public Path resolveIndexPath(String fileName) {
-        Objects.requireNonNull(fileName, "fileName cannot be null");
-        return resourcesDir.resolve(fileName).normalize();
-    }
-
-    public List<IndexedDocumentChunk> loadOrBuildFromResources(
-            String indexFileName,
-            Path pdfPath,
-            int wordsPerChunk,
-            int overlap,
-            PdfChunkLoader chunkLoader,
-            DocumentIngestionService ingestionService
-    ) throws IOException, OrtException {
-        Objects.requireNonNull(indexFileName, "indexFileName cannot be null");
-        Objects.requireNonNull(pdfPath, "pdfPath cannot be null");
-        Objects.requireNonNull(chunkLoader, "chunkLoader cannot be null");
-        Objects.requireNonNull(ingestionService, "ingestionService cannot be null");
-
-        Path targetPath = resolveIndexPath(indexFileName);
+    public List<IndexedDocumentChunk> loadOrBuild() throws IOException, OrtException {
+        Path targetPath = getIndexPath();
         if (exists(targetPath)) {
             return load(targetPath);
         }
 
-        List<DocumentChunk> rawChunks = chunkLoader.loadAndChunk(pdfPath, wordsPerChunk, overlap);
-        List<IndexedDocumentChunk> indexedChunks = ingestionService.ingest(rawChunks);
+        List<DocumentChunk> chunks = ingestionService.loadDirectory(properties.storage().documentsDir());
+        List<IndexedDocumentChunk> indexedChunks = new ArrayList<>(chunks.size());
+        for (DocumentChunk chunk : chunks) {
+            EncodedInput encodedChunk = tokenizerService.encode(chunk.text());
+            float[] embedding = embeddingService.embed(encodedChunk);
+            indexedChunks.add(new IndexedDocumentChunk(
+                    chunk.sourceName(),
+                    chunk.pageNumber(),
+                    chunk.chunkIndex(),
+                    chunk.text(),
+                    embedding
+            ));
+        }
+
         save(targetPath, indexedChunks);
-        return indexedChunks;
-    }
-
-    public void saveToResources(String fileName, List<IndexedDocumentChunk> chunks) throws IOException {
-        save(resolveIndexPath(fileName), chunks);
-    }
-
-    public List<IndexedDocumentChunk> loadFromResources(String fileName) throws IOException {
-        return load(resolveIndexPath(fileName));
-    }
-
-    public boolean existsInResources(String fileName) {
-        return exists(resolveIndexPath(fileName));
+        return List.copyOf(indexedChunks);
     }
 
     public void save(Path indexPath, List<IndexedDocumentChunk> chunks) throws IOException {
@@ -98,6 +89,11 @@ public class IndexStore {
             out.writeInt(chunks.size());
 
             for (IndexedDocumentChunk chunk : chunks) {
+                String sourceName = chunk.sourceName() != null ? chunk.sourceName() : "unknown";
+                byte[] sourceBytes = sourceName.getBytes(StandardCharsets.UTF_8);
+                out.writeInt(sourceBytes.length);
+                out.write(sourceBytes);
+
                 out.writeInt(chunk.pageNumber());
                 out.writeInt(chunk.chunkIndex());
 
@@ -142,6 +138,12 @@ public class IndexStore {
 
             List<IndexedDocumentChunk> chunks = new ArrayList<>(chunkCount);
             for (int i = 0; i < chunkCount; i++) {
+                int sourceLength = in.readInt();
+                if (sourceLength < 0) {
+                    throw new IOException("Corrupt sourceName length at chunk #" + i);
+                }
+                String sourceName = new String(readExactBytes(in, sourceLength, i), StandardCharsets.UTF_8);
+
                 int pageNumber = in.readInt();
                 int chunkIndex = in.readInt();
 
@@ -149,8 +151,7 @@ public class IndexStore {
                 if (textLength < 0) {
                     throw new IOException("Corrupt text length at chunk #" + i);
                 }
-                byte[] textBytes = readExactBytes(in, textLength, i);
-                String text = new String(textBytes, StandardCharsets.UTF_8);
+                String text = new String(readExactBytes(in, textLength, i), StandardCharsets.UTF_8);
 
                 int embeddingLength = in.readInt();
                 if (embeddingLength < 0) {
@@ -161,7 +162,7 @@ public class IndexStore {
                     embedding[j] = in.readFloat();
                 }
 
-                chunks.add(new IndexedDocumentChunk(pageNumber, chunkIndex, text, embedding));
+                chunks.add(new IndexedDocumentChunk(sourceName, pageNumber, chunkIndex, text, embedding));
             }
 
             return List.copyOf(chunks);

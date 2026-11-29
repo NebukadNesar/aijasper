@@ -1,4 +1,4 @@
-package neb.ai.rag;
+package neb.ai.indexstore.loader;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -14,13 +14,6 @@ import java.util.Objects;
 
 @Component
 public class PdfChunkLoader {
-
-    public record DocumentChunk(
-            int pageNumber,
-            int chunkIndex,
-            String text
-    ) {
-    }
 
     public List<DocumentChunk> loadAndChunk(Path pdfPath, int wordsPerChunk, int overlapWords) throws IOException {
         Objects.requireNonNull(pdfPath, "pdfPath cannot be null");
@@ -49,7 +42,7 @@ public class PdfChunkLoader {
 
                 List<String> pieceList = splitByWords(pageText, wordsPerChunk, overlapWords);
                 for (String piece : pieceList) {
-                    chunks.add(new DocumentChunk(page, globalIndex++, piece));
+                    chunks.add(new DocumentChunk(document.getDocumentInformation().getTitle(), page, globalIndex++, piece));
                 }
             }
         }

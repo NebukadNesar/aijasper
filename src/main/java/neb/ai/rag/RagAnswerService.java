@@ -1,6 +1,6 @@
 package neb.ai.rag;
 
-import neb.ai.rag.DocumentRetriever.RetrievedChunk;
+import neb.ai.indexstore.loader.RetrievedChunk;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;

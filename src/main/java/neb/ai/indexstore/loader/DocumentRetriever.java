@@ -1,10 +1,11 @@
-package neb.ai.rag;
+package neb.ai.indexstore.loader;
 
 import ai.onnxruntime.OrtException;
-
+import neb.ai.configuration.RagProperties;
 import neb.ai.embedding.EncodedInput;
 import neb.ai.embedding.MiniLmEmbeddingService;
 import neb.ai.embedding.TokenizerService;
+import neb.ai.indexstore.IndexedDocumentChunk;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -15,24 +16,31 @@ import java.util.Objects;
 @Service
 public class DocumentRetriever {
 
-    public record RetrievedChunk(
-            int pageNumber,
-            int chunkIndex,
-            String text,
-            float score
-    ) {}
-
     private final TokenizerService tokenizer;
     private final MiniLmEmbeddingService embeddingService;
+    private final int defaultTopK;
 
-    public DocumentRetriever(TokenizerService tokenizer, MiniLmEmbeddingService embeddingService) {
+    public DocumentRetriever(
+            TokenizerService tokenizer,
+            MiniLmEmbeddingService embeddingService,
+            RagProperties properties
+    ) {
         this.tokenizer = Objects.requireNonNull(tokenizer, "tokenizer cannot be null");
         this.embeddingService = Objects.requireNonNull(embeddingService, "embeddingService cannot be null");
+        Objects.requireNonNull(properties, "properties cannot be null");
+        this.defaultTopK = Math.max(1, properties.retrieval().topK());
     }
 
     public List<RetrievedChunk> retrieveTopK(
             String question,
-            List<DocumentIngestionService.IndexedDocumentChunk> indexedChunks,
+            List<IndexedDocumentChunk> indexedChunks
+    ) throws OrtException {
+        return retrieveTopK(question, indexedChunks, defaultTopK);
+    }
+
+    public List<RetrievedChunk> retrieveTopK(
+            String question,
+            List<IndexedDocumentChunk> indexedChunks,
             int topK
     ) throws OrtException {
         if (topK <= 0 || indexedChunks == null || indexedChunks.isEmpty()) {
@@ -43,9 +51,10 @@ public class DocumentRetriever {
         float[] questionVector = embeddingService.embed(encodedQuestion);
 
         List<RetrievedChunk> scored = new ArrayList<>(indexedChunks.size());
-        for (DocumentIngestionService.IndexedDocumentChunk chunk : indexedChunks) {
+        for (IndexedDocumentChunk chunk : indexedChunks) {
             float score = dotProduct(questionVector, chunk.embedding());
             scored.add(new RetrievedChunk(
+                    chunk.sourceName(),
                     chunk.pageNumber(),
                     chunk.chunkIndex(),
                     chunk.text(),
