@@ -1,12 +1,13 @@
-package neb.ai.indexstore.loader;
+package neb.ai.indexstore.service;
 
 import ai.onnxruntime.OrtException;
 import neb.ai.configuration.RagProperties;
 import neb.ai.embedding.EncodedInput;
 import neb.ai.embedding.MiniLmEmbeddingService;
 import neb.ai.embedding.TokenizerService;
-import neb.ai.indexstore.IndexedDocumentChunk;
-import neb.ai.similarty.SimilarityCalculator;
+import neb.ai.indexstore.chunks.IndexedDocumentChunk;
+import neb.ai.indexstore.chunks.RetrievedChunk;
+import neb.ai.similarity.SimilarityCalculator;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -15,13 +16,13 @@ import java.util.List;
 import java.util.Objects;
 
 @Service
-public class DocumentRetriever {
+public class DocumentRetrieverService {
 
     private final TokenizerService tokenizer;
     private final MiniLmEmbeddingService embeddingService;
     private final int defaultTopK;
 
-    public DocumentRetriever(
+    public DocumentRetrieverService(
             TokenizerService tokenizer,
             MiniLmEmbeddingService embeddingService,
             RagProperties properties

@@ -1,8 +1,8 @@
 package neb.ai.configuration;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 import java.nio.file.Path;
+import java.util.Objects;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "rag")
 public record RagProperties(
@@ -13,40 +13,17 @@ public record RagProperties(
         LlmProperties llm
 ) {
 
-    public RagProperties {
-        storage = storage != null ? storage : new StorageProperties(
-                Path.of("../demo/AIJaper/docs"),
-                Path.of("../demo/AIJaper/resources"),
-                "aijasper-index.ragidx"
-        );
-        chunking = chunking != null ? chunking : new ChunkingProperties(180, 30);
-        embedding = embedding != null ? embedding : new EmbeddingProperties(
-                Path.of("../demo/AIJaper/models/model.onnx"),
-                Path.of("../demo/AIJaper/models/vocab.txt"),
-                256
-        );
-        retrieval = retrieval != null ? retrieval : new RetrievalProperties(4);
-        llm = llm != null ? llm : new LlmProperties(
-                "http://localhost:11434",
-                "qwen3:8b",
-                false,
-                0.2,
-                4096,
-                400
-        );
-    }
-
     public record StorageProperties(
             Path documentsDir,
             Path indexDir,
-            String indexFileName
+            boolean reindex
     ) {
-        public Path resolveIndexPath() {
-            Path dir = indexDir != null ? indexDir : Path.of("../rag-apps/AIJaper/foreingresources");
-            String file = (indexFileName != null && !indexFileName.isBlank())
-                    ? indexFileName
-                    : "aijasper-index.ragidx";
-            return dir.resolve(file).normalize();
+        public Path resolveIndexPath(Path sourceFile) {
+            Objects.requireNonNull(sourceFile, "sourceFile must not be null");
+            Objects.requireNonNull(indexDir, "indexDir must not be null");
+            String safeFileName = sourceFile.getFileName().toString()
+                    .replaceAll("[^a-zA-Z0-9._-]", "_");
+            return indexDir.resolve(safeFileName + ".ragidx").normalize();
         }
     }
 

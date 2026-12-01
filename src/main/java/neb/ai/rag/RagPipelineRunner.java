@@ -2,12 +2,13 @@ package neb.ai.rag;
 
 import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.IndexStore;
-import neb.ai.indexstore.IndexedDocumentChunk;
-import neb.ai.indexstore.loader.DocumentRetriever;
-import neb.ai.indexstore.loader.RetrievedChunk;
+import neb.ai.indexstore.chunks.IndexedDocumentChunk;
+import neb.ai.indexstore.service.DocumentRetrieverService;
+import neb.ai.indexstore.chunks.RetrievedChunk;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -16,13 +17,13 @@ public class RagPipelineRunner implements CommandLineRunner {
 
     private final RagProperties properties;
     private final IndexStore indexStore;
-    private final DocumentRetriever retriever;
+    private final DocumentRetrieverService retriever;
     private final RagAnswerService ragAnswerService;
 
     public RagPipelineRunner(
             RagProperties properties,
             IndexStore indexStore,
-            DocumentRetriever retriever,
+            DocumentRetrieverService retriever,
             RagAnswerService ragAnswerService
     ) {
         this.properties = Objects.requireNonNull(properties, "properties cannot be null");
@@ -33,7 +34,7 @@ public class RagPipelineRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        String question = "What is an embedding and how is it used in neural networks?";
+        String question = "Who is Software Engineer";
 
         // 1. İndeksi yükle veya belgelerden (.pdf / .docx) sıfırdan oluştur
         List<IndexedDocumentChunk> indexedChunks = indexStore.loadOrBuild();
@@ -45,6 +46,7 @@ public class RagPipelineRunner implements CommandLineRunner {
                 properties.retrieval().topK()
         );
 
+        System.out.println("#1 = " + LocalDateTime.now());
         System.out.println("=== BULUNAN KAYNAK PARÇALAR ===");
         for (RetrievedChunk chunk : topChunks) {
             System.out.printf(
@@ -61,6 +63,7 @@ public class RagPipelineRunner implements CommandLineRunner {
         System.out.println(" --- Answering --- ");
         String finalAnswer = ragAnswerService.answer(question, topChunks);
 
+        System.out.println("#2 = " + LocalDateTime.now());
         System.out.println("\n=== LLM CEVABI ===");
         System.out.println(finalAnswer);
     }

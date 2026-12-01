@@ -1,7 +1,4 @@
-package neb.ai.indexstore;
-
-import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.loader.DocumentChunk;
+package neb.ai.indexstore.loader;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,18 +7,48 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
+import neb.ai.configuration.RagProperties;
+import neb.ai.indexstore.DocumentType;
+import neb.ai.indexstore.chunks.DocumentChunk;
 
 public abstract class AbstractDocumentLoader {
 
     protected final RagProperties properties;
 
     protected AbstractDocumentLoader(RagProperties properties) {
-        this.properties = properties;
+        this.properties = Objects.requireNonNull(properties, "properties must not be null");
     }
 
-    public abstract boolean supports(Path path);
+    public abstract DocumentType documentType();
 
     public abstract List<DocumentChunk> loadFile(Path filePath) throws IOException;
+
+    public boolean supportsType(DocumentType type) {
+        return type != null && documentType() == type;
+    }
+
+    public boolean supportsPath(Path path) {
+        if (path == null || path.getFileName() == null) {
+            return false;
+        }
+        return supportsFileName(path.getFileName().toString());
+    }
+
+    public boolean supportsFileName(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return false;
+        }
+        int dotIndex = fileName.lastIndexOf('.');
+        if (dotIndex < 0 || dotIndex == fileName.length() - 1) {
+            return false;
+        }
+        String extension = fileName.substring(dotIndex + 1).toLowerCase(Locale.ROOT);
+        Optional<DocumentType> type = DocumentType.fromExtension(extension);
+        return type.isPresent() && supportsType(type.get());
+    }
 
     public List<DocumentChunk> loadDirectory(Path directory) throws IOException {
         if (directory == null || !Files.isDirectory(directory)) {
@@ -29,10 +56,10 @@ public abstract class AbstractDocumentLoader {
         }
 
         List<Path> files;
-        try (var stream = Files.walk(directory)) {
+        try (Stream<Path> stream = Files.walk(directory)) {
             files = stream
                     .filter(Files::isRegularFile)
-                    .filter(this::supports)
+                    .filter(this::supportsPath)
                     .sorted()
                     .toList();
         }
@@ -71,15 +98,5 @@ public abstract class AbstractDocumentLoader {
 
     protected String normalizeWhitespace(String text) {
         return text == null ? "" : text.replaceAll("\\s+", " ").trim();
-    }
-
-    protected boolean hasExtension(Path path, String extension) {
-        if (path == null || path.getFileName() == null || extension == null || extension.isBlank()) {
-            return false;
-        }
-        String normalizedExt = extension.startsWith(".")
-                ? extension.toLowerCase(Locale.ROOT)
-                : ("." + extension).toLowerCase(Locale.ROOT);
-        return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(normalizedExt);
     }
 }

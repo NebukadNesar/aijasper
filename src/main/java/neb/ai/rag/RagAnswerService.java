@@ -1,7 +1,7 @@
 package neb.ai.rag;
 
 import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.loader.RetrievedChunk;
+import neb.ai.indexstore.chunks.RetrievedChunk;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

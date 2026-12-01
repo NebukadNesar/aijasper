@@ -1,7 +1,8 @@
-package neb.ai.indexstore;
+package neb.ai.indexstore.loader;
 
 import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.loader.DocumentChunk;
+import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.DocumentType;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -17,11 +18,6 @@ public class PdfDocumentLoader extends AbstractDocumentLoader {
 
     public PdfDocumentLoader(RagProperties properties) {
         super(properties);
-    }
-
-    @Override
-    public boolean supports(Path path) {
-        return hasExtension(path, ".pdf");
     }
 
     @Override
@@ -41,5 +37,10 @@ public class PdfDocumentLoader extends AbstractDocumentLoader {
             }
         }
         return chunks;
+    }
+
+    @Override
+    public DocumentType documentType() {
+        return DocumentType.PDF;
     }
 }

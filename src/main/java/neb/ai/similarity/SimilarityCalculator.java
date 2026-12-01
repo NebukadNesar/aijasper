@@ -1,4 +1,4 @@
-package neb.ai.similarty;
+package neb.ai.similarity;
 
 import java.util.Objects;
 

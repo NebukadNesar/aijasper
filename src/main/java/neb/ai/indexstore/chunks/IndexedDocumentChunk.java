@@ -1,4 +1,4 @@
-package neb.ai.indexstore;
+package neb.ai.indexstore.chunks;
 
 public record IndexedDocumentChunk(
         String sourceName,

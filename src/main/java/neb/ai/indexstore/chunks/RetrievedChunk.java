@@ -1,4 +1,4 @@
-package neb.ai.indexstore.loader;
+package neb.ai.indexstore.chunks;
 
 public record RetrievedChunk(
             String sourceName,

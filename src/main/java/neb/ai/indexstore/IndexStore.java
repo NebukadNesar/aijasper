@@ -1,13 +1,6 @@
 package neb.ai.indexstore;
 
 import ai.onnxruntime.OrtException;
-import neb.ai.configuration.RagProperties;
-import neb.ai.embedding.EncodedInput;
-import neb.ai.embedding.MiniLmEmbeddingService;
-import neb.ai.embedding.TokenizerService;
-import neb.ai.indexstore.loader.DocumentChunk;
-import org.springframework.stereotype.Component;
-
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -18,8 +11,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
+import neb.ai.configuration.RagProperties;
+import neb.ai.embedding.EncodedInput;
+import neb.ai.embedding.MiniLmEmbeddingService;
+import neb.ai.embedding.TokenizerService;
+import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.chunks.IndexedDocumentChunk;
+import neb.ai.indexstore.service.DocumentIngestionService;
+import org.springframework.stereotype.Component;
 
 @Component
 public class IndexStore {
@@ -44,33 +47,41 @@ public class IndexStore {
         this.tokenizerService = Objects.requireNonNull(tokenizerService, "tokenizerService cannot be null");
     }
 
-    public Path getIndexPath() {
-        return properties.storage().resolveIndexPath();
+    public Path getIndexPath(Path sourceFile) {
+        return properties.storage().resolveIndexPath(sourceFile);
     }
 
     public List<IndexedDocumentChunk> loadOrBuild() throws IOException, OrtException {
-        Path targetPath = getIndexPath();
-        if (exists(targetPath)) {
-            return load(targetPath);
+        Path documentsDir = properties.storage().documentsDir();
+        if (documentsDir == null || !Files.isDirectory(documentsDir)) {
+            return List.of();
         }
 
-        List<DocumentChunk> chunks = ingestionService.loadDirectory(properties.storage().documentsDir());
-        List<IndexedDocumentChunk> indexedChunks = new ArrayList<>(chunks.size());
-        for (DocumentChunk chunk : chunks) {
-            EncodedInput encodedChunk = tokenizerService.encode(chunk.text());
-            float[] embedding = embeddingService.embed(encodedChunk);
-            indexedChunks.add(new IndexedDocumentChunk(
-                    chunk.sourceName(),
-                    chunk.pageNumber(),
-                    chunk.chunkIndex(),
-                    chunk.text(),
-                    embedding
-            ));
+        boolean forceReindex = properties.storage().reindex();
+        if (forceReindex) {
+            deleteExistingIndexes(properties.storage().indexDir());
         }
 
-        save(targetPath, indexedChunks);
-        return List.copyOf(indexedChunks);
+        List<Path> sourceFiles = listCandidateFiles(documentsDir);
+        List<IndexedDocumentChunk> allChunks = new ArrayList<>();
+
+        for (Path sourceFile : sourceFiles) {
+            Path indexPath = getIndexPath(sourceFile);
+            if (!forceReindex && exists(indexPath)) {
+                allChunks.addAll(load(indexPath));
+                continue;
+            }
+
+            List<IndexedDocumentChunk> builtChunks = buildForFile(sourceFile);
+            if (!builtChunks.isEmpty()) {
+                save(indexPath, builtChunks);
+                allChunks.addAll(builtChunks);
+            }
+        }
+
+        return List.copyOf(allChunks);
     }
+
 
     public void save(Path indexPath, List<IndexedDocumentChunk> chunks) throws IOException {
         Objects.requireNonNull(indexPath, "indexPath cannot be null");
@@ -173,11 +184,58 @@ public class IndexStore {
         return indexPath != null && Files.isRegularFile(indexPath.normalize());
     }
 
+    private List<Path> listCandidateFiles(Path documentsDir) throws IOException {
+        try (Stream<Path> walk = Files.walk(documentsDir)) {
+            return walk
+                    .filter(Files::isRegularFile)
+                    .sorted(Comparator.naturalOrder())
+                    .toList();
+        }
+    }
+
+    private List<IndexedDocumentChunk> buildForFile(Path sourceFile) throws IOException, OrtException {
+        List<DocumentChunk> chunks = ingestionService.loadFile(sourceFile);
+        if (chunks.isEmpty()) {
+            return List.of();
+        }
+
+        List<IndexedDocumentChunk> indexedChunks = new ArrayList<>(chunks.size());
+        for (DocumentChunk chunk : chunks) {
+            EncodedInput encodedChunk = tokenizerService.encode(chunk.text());
+            float[] embedding = embeddingService.embed(encodedChunk);
+            indexedChunks.add(new IndexedDocumentChunk(
+                    chunk.sourceName(),
+                    chunk.pageNumber(),
+                    chunk.chunkIndex(),
+                    chunk.text(),
+                    embedding
+            ));
+        }
+        return indexedChunks;
+    }
+
     private static byte[] readExactBytes(DataInputStream in, int length, int chunkIndex) throws IOException {
         byte[] buffer = in.readNBytes(length);
         if (buffer.length != length) {
             throw new EOFException("Unexpected end of stream while reading chunk #" + chunkIndex);
         }
         return buffer;
+    }
+
+    private void deleteExistingIndexes(Path indexDir) throws IOException {
+        if (indexDir == null || !Files.isDirectory(indexDir)) {
+            return;
+        }
+
+        try (Stream<Path> stream = Files.list(indexDir)) {
+            List<Path> indexFiles = stream
+                    .filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".ragidx"))
+                    .toList();
+
+            for (Path indexFile : indexFiles) {
+                Files.deleteIfExists(indexFile);
+            }
+        }
     }
 }

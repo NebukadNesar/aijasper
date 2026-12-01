@@ -4,9 +4,9 @@ spring:
 
 rag:
   storage:
-    documents-dir: "./foreingresources"
+    documents-dir: "./foreingresources/files"
     index-dir: "./foreingresources/data/index"
-    index-file-name: "aijasper-index.ragidx"
+    reindex: true
 
   chunking:
     words-per-chunk: 180
