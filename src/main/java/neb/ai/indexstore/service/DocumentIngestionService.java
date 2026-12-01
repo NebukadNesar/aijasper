@@ -15,7 +15,7 @@ import neb.ai.indexstore.DocumentType;
 import org.springframework.stereotype.Service;
 
 import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.chunks.RawChunk;
 import neb.ai.indexstore.loader.AbstractDocumentLoader;
 
 @Service
@@ -33,11 +33,11 @@ public class DocumentIngestionService {
         this.loaders = List.copyOf(loaders);
     }
 
-    public List<DocumentChunk> loadConfiguredDocuments() throws IOException {
+    public List<RawChunk> loadConfiguredDocuments() throws IOException {
         return loadDirectory(properties.storage().documentsDir());
     }
 
-    public List<DocumentChunk> loadDirectory(Path directory) throws IOException {
+    public List<RawChunk> loadDirectory(Path directory) throws IOException {
         if (directory == null || !Files.isDirectory(directory)) {
             return List.of();
         }
@@ -50,7 +50,7 @@ public class DocumentIngestionService {
                     .toList();
         }
 
-        List<DocumentChunk> allChunks = new ArrayList<>();
+        List<RawChunk> allChunks = new ArrayList<>();
         for (Path file : files) {
             findLoader(file).ifPresent(loader -> {
                 try {
@@ -63,7 +63,7 @@ public class DocumentIngestionService {
         return allChunks;
     }
 
-    public List<DocumentChunk> loadFile(Path file) throws IOException {
+    public List<RawChunk> loadFile(Path file) throws IOException {
         if (file == null || !Files.isRegularFile(file)) {
             return List.of();
         }

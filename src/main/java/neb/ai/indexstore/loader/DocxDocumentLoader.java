@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.DocumentType;
-import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.chunks.RawChunk;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFHeader;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -25,7 +25,7 @@ public class DocxDocumentLoader extends AbstractDocumentLoader {
     }
 
     @Override
-    public List<DocumentChunk> loadFile(Path filePath) throws IOException {
+    public List<RawChunk> loadFile(Path filePath) throws IOException {
         Objects.requireNonNull(filePath, "filePath cannot be null");
         String sourceName = filePath.getFileName().toString();
         StringBuilder sb = new StringBuilder();

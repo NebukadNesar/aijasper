@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.DocumentType;
-import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.chunks.RawChunk;
 
 public abstract class AbstractDocumentLoader {
 
@@ -24,7 +24,7 @@ public abstract class AbstractDocumentLoader {
 
     public abstract DocumentType documentType();
 
-    public abstract List<DocumentChunk> loadFile(Path filePath) throws IOException;
+    public abstract List<RawChunk> loadFile(Path filePath) throws IOException;
 
     public boolean supportsType(DocumentType type) {
         return type != null && documentType() == type;
@@ -50,7 +50,7 @@ public abstract class AbstractDocumentLoader {
         return type.isPresent() && supportsType(type.get());
     }
 
-    public List<DocumentChunk> loadDirectory(Path directory) throws IOException {
+    public List<RawChunk> loadDirectory(Path directory) throws IOException {
         if (directory == null || !Files.isDirectory(directory)) {
             return List.of();
         }
@@ -64,14 +64,14 @@ public abstract class AbstractDocumentLoader {
                     .toList();
         }
 
-        List<DocumentChunk> chunks = new ArrayList<>();
+        List<RawChunk> chunks = new ArrayList<>();
         for (Path file : files) {
             chunks.addAll(loadFile(file));
         }
         return chunks;
     }
 
-    protected List<DocumentChunk> chunkText(String sourceName, int pageNumber, String rawText) {
+    protected List<RawChunk> chunkText(String sourceName, int pageNumber, String rawText) {
         String normalized = normalizeWhitespace(rawText);
         if (normalized.isBlank()) {
             return List.of();
@@ -82,13 +82,13 @@ public abstract class AbstractDocumentLoader {
         int step = Math.max(1, wordsPerChunk - overlap);
 
         String[] words = normalized.split("\\s+");
-        List<DocumentChunk> result = new ArrayList<>();
+        List<RawChunk> result = new ArrayList<>();
         int chunkIndex = 0;
 
         for (int start = 0; start < words.length; start += step) {
             int end = Math.min(words.length, start + wordsPerChunk);
             String text = String.join(" ", Arrays.copyOfRange(words, start, end));
-            result.add(new DocumentChunk(sourceName, pageNumber, chunkIndex++, text));
+            result.add(new RawChunk(sourceName, pageNumber, chunkIndex++, text));
             if (end == words.length) {
                 break;
             }

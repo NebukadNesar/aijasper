@@ -19,8 +19,8 @@ import neb.ai.configuration.RagProperties;
 import neb.ai.embedding.EncodedInput;
 import neb.ai.embedding.MiniLmEmbeddingService;
 import neb.ai.embedding.TokenizerService;
-import neb.ai.indexstore.chunks.DocumentChunk;
-import neb.ai.indexstore.chunks.IndexedDocumentChunk;
+import neb.ai.indexstore.chunks.RawChunk;
+import neb.ai.indexstore.chunks.VectorChunk;
 import neb.ai.indexstore.service.DocumentIngestionService;
 import org.springframework.stereotype.Component;
 
@@ -51,7 +51,7 @@ public class IndexStore {
         return properties.storage().resolveIndexPath(sourceFile);
     }
 
-    public List<IndexedDocumentChunk> loadOrBuild() throws IOException, OrtException {
+    public List<VectorChunk> loadOrBuild() throws IOException, OrtException {
         Path documentsDir = properties.storage().documentsDir();
         if (documentsDir == null || !Files.isDirectory(documentsDir)) {
             return List.of();
@@ -63,7 +63,7 @@ public class IndexStore {
         }
 
         List<Path> sourceFiles = listCandidateFiles(documentsDir);
-        List<IndexedDocumentChunk> allChunks = new ArrayList<>();
+        List<VectorChunk> allChunks = new ArrayList<>();
 
         for (Path sourceFile : sourceFiles) {
             Path indexPath = getIndexPath(sourceFile);
@@ -72,7 +72,7 @@ public class IndexStore {
                 continue;
             }
 
-            List<IndexedDocumentChunk> builtChunks = buildForFile(sourceFile);
+            List<VectorChunk> builtChunks = buildForFile(sourceFile);
             if (!builtChunks.isEmpty()) {
                 save(indexPath, builtChunks);
                 allChunks.addAll(builtChunks);
@@ -83,7 +83,7 @@ public class IndexStore {
     }
 
 
-    public void save(Path indexPath, List<IndexedDocumentChunk> chunks) throws IOException {
+    public void save(Path indexPath, List<VectorChunk> chunks) throws IOException {
         Objects.requireNonNull(indexPath, "indexPath cannot be null");
         Objects.requireNonNull(chunks, "chunks cannot be null");
 
@@ -99,7 +99,7 @@ public class IndexStore {
             out.writeInt(VERSION);
             out.writeInt(chunks.size());
 
-            for (IndexedDocumentChunk chunk : chunks) {
+            for (VectorChunk chunk : chunks) {
                 String sourceName = chunk.sourceName() != null ? chunk.sourceName() : "unknown";
                 byte[] sourceBytes = sourceName.getBytes(StandardCharsets.UTF_8);
                 out.writeInt(sourceBytes.length);
@@ -123,7 +123,7 @@ public class IndexStore {
         }
     }
 
-    public List<IndexedDocumentChunk> load(Path indexPath) throws IOException {
+    public List<VectorChunk> load(Path indexPath) throws IOException {
         Objects.requireNonNull(indexPath, "indexPath cannot be null");
         Path normalizedPath = indexPath.normalize();
         if (!Files.isRegularFile(normalizedPath)) {
@@ -147,7 +147,7 @@ public class IndexStore {
                 throw new IOException("Corrupt chunk count in index: " + chunkCount);
             }
 
-            List<IndexedDocumentChunk> chunks = new ArrayList<>(chunkCount);
+            List<VectorChunk> chunks = new ArrayList<>(chunkCount);
             for (int i = 0; i < chunkCount; i++) {
                 int sourceLength = in.readInt();
                 if (sourceLength < 0) {
@@ -173,7 +173,7 @@ public class IndexStore {
                     embedding[j] = in.readFloat();
                 }
 
-                chunks.add(new IndexedDocumentChunk(sourceName, pageNumber, chunkIndex, text, embedding));
+                chunks.add(new VectorChunk(sourceName, pageNumber, chunkIndex, text, embedding));
             }
 
             return List.copyOf(chunks);
@@ -193,17 +193,17 @@ public class IndexStore {
         }
     }
 
-    private List<IndexedDocumentChunk> buildForFile(Path sourceFile) throws IOException, OrtException {
-        List<DocumentChunk> chunks = ingestionService.loadFile(sourceFile);
+    private List<VectorChunk> buildForFile(Path sourceFile) throws IOException, OrtException {
+        List<RawChunk> chunks = ingestionService.loadFile(sourceFile);
         if (chunks.isEmpty()) {
             return List.of();
         }
 
-        List<IndexedDocumentChunk> indexedChunks = new ArrayList<>(chunks.size());
-        for (DocumentChunk chunk : chunks) {
+        List<VectorChunk> indexedChunks = new ArrayList<>(chunks.size());
+        for (RawChunk chunk : chunks) {
             EncodedInput encodedChunk = tokenizerService.encode(chunk.text());
             float[] embedding = embeddingService.embed(encodedChunk);
-            indexedChunks.add(new IndexedDocumentChunk(
+            indexedChunks.add(new VectorChunk(
                     chunk.sourceName(),
                     chunk.pageNumber(),
                     chunk.chunkIndex(),

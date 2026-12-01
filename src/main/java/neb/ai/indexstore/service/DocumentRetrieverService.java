@@ -5,7 +5,7 @@ import neb.ai.configuration.RagProperties;
 import neb.ai.embedding.EncodedInput;
 import neb.ai.embedding.MiniLmEmbeddingService;
 import neb.ai.embedding.TokenizerService;
-import neb.ai.indexstore.chunks.IndexedDocumentChunk;
+import neb.ai.indexstore.chunks.VectorChunk;
 import neb.ai.indexstore.chunks.RetrievedChunk;
 import neb.ai.similarity.SimilarityCalculator;
 import org.springframework.stereotype.Service;
@@ -35,14 +35,14 @@ public class DocumentRetrieverService {
 
     public List<RetrievedChunk> retrieveTopK(
             String question,
-            List<IndexedDocumentChunk> indexedChunks
+            List<VectorChunk> indexedChunks
     ) throws OrtException {
         return retrieveTopK(question, indexedChunks, defaultTopK);
     }
 
     public List<RetrievedChunk> retrieveTopK(
             String question,
-            List<IndexedDocumentChunk> indexedChunks,
+            List<VectorChunk> indexedChunks,
             int topK
     ) throws OrtException {
         if (topK <= 0 || indexedChunks == null || indexedChunks.isEmpty()) {
@@ -53,7 +53,7 @@ public class DocumentRetrieverService {
         float[] questionVector = embeddingService.embed(encodedQuestion);
 
         List<RetrievedChunk> scored = new ArrayList<>(indexedChunks.size());
-        for (IndexedDocumentChunk chunk : indexedChunks) {
+        for (VectorChunk chunk : indexedChunks) {
             float score = SimilarityCalculator.dotProduct(questionVector, chunk.embedding());
             scored.add(new RetrievedChunk(
                     chunk.sourceName(),

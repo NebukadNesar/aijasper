@@ -1,7 +1,7 @@
 package neb.ai.indexstore.loader;
 
 import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.chunks.RawChunk;
 import neb.ai.indexstore.DocumentType;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -21,9 +21,9 @@ public class PdfDocumentLoader extends AbstractDocumentLoader {
     }
 
     @Override
-    public List<DocumentChunk> loadFile(Path filePath) throws IOException {
+    public List<RawChunk> loadFile(Path filePath) throws IOException {
         String sourceName = filePath.getFileName().toString();
-        List<DocumentChunk> chunks = new ArrayList<>();
+        List<RawChunk> chunks = new ArrayList<>();
 
         try (PDDocument document = Loader.loadPDF(filePath.toFile())) {
             PDFTextStripper stripper = new PDFTextStripper();

@@ -2,7 +2,7 @@ package neb.ai.rag;
 
 import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.IndexStore;
-import neb.ai.indexstore.chunks.IndexedDocumentChunk;
+import neb.ai.indexstore.chunks.VectorChunk;
 import neb.ai.indexstore.service.DocumentRetrieverService;
 import neb.ai.indexstore.chunks.RetrievedChunk;
 import org.springframework.boot.CommandLineRunner;
@@ -37,7 +37,7 @@ public class RagPipelineRunner implements CommandLineRunner {
         String question = "Who is Software Engineer";
 
         // 1. İndeksi yükle veya belgelerden (.pdf / .docx) sıfırdan oluştur
-        List<IndexedDocumentChunk> indexedChunks = indexStore.loadOrBuild();
+        List<VectorChunk> indexedChunks = indexStore.loadOrBuild();
 
         // 2. Soruya en yakın top-k parçaları getir
         List<RetrievedChunk> topChunks = retriever.retrieveTopK(

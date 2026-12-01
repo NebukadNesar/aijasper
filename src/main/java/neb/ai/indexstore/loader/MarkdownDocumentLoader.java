@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
-import neb.ai.indexstore.chunks.DocumentChunk;
+import neb.ai.indexstore.chunks.RawChunk;
 import neb.ai.indexstore.DocumentType;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +21,7 @@ public class MarkdownDocumentLoader extends AbstractDocumentLoader {
     }
 
     @Override
-    public List<DocumentChunk> loadFile(Path filePath) throws IOException {
+    public List<RawChunk> loadFile(Path filePath) throws IOException {
         Objects.requireNonNull(filePath, "filePath cannot be null");
         String sourceName = filePath.getFileName().toString();
         String rawMarkdown = Files.readString(filePath, StandardCharsets.UTF_8);
