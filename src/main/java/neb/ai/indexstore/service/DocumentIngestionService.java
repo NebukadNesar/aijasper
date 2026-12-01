@@ -1,22 +1,17 @@
 package neb.ai.indexstore.service;
 
+import neb.ai.configuration.RagProperties;
+import neb.ai.indexstore.DocumentType;
+import neb.ai.indexstore.chunks.RawChunk;
+import neb.ai.indexstore.loader.AbstractDocumentLoader;
+import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Stream;
-
-import neb.ai.indexstore.DocumentType;
-import org.springframework.stereotype.Service;
-
-import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.chunks.RawChunk;
-import neb.ai.indexstore.loader.AbstractDocumentLoader;
 
 @Service
 public class DocumentIngestionService {

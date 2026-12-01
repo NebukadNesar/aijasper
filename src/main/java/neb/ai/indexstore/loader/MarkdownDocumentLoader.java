@@ -13,6 +13,9 @@ import org.springframework.stereotype.Component;
 
 import neb.ai.configuration.RagProperties;
 
+/**
+ * Spring {@code @Component} registered into the loader pipeline for {@link DocumentType#MD}.
+ */
 @Component
 public class MarkdownDocumentLoader extends AbstractDocumentLoader {
 

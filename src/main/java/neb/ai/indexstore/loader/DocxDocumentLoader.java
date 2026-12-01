@@ -17,6 +17,9 @@ import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.springframework.stereotype.Component;
 
+/**
+ * Spring {@code @Component} registered into the loader pipeline for {@link DocumentType#DOCX}.
+ */
 @Component
 public class DocxDocumentLoader extends AbstractDocumentLoader {
 

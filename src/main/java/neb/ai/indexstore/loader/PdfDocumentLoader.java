@@ -1,8 +1,8 @@
 package neb.ai.indexstore.loader;
 
 import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.chunks.RawChunk;
 import neb.ai.indexstore.DocumentType;
+import neb.ai.indexstore.chunks.RawChunk;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -13,6 +13,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Spring {@code @Component} registered into the loader pipeline for {@link DocumentType#PDF}.
+ */
 @Component
 public class PdfDocumentLoader extends AbstractDocumentLoader {
 
