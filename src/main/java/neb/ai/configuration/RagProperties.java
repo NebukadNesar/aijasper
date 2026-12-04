@@ -1,17 +1,30 @@
 package neb.ai.configuration;
 
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
 import java.nio.file.Path;
 import java.util.Objects;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "rag")
 public record RagProperties(
+        Qdrant qdrant,
         StorageProperties storage,
         ChunkingProperties chunking,
         EmbeddingProperties embedding,
         RetrievalProperties retrieval,
         LlmProperties llm
 ) {
+
+    /**
+     * qdrant:
+     * base-url: http://localhost:6333
+     * collection-name: aijasper
+     * vector-size: 384
+     */
+    public record Qdrant(String baseUrl,
+                         String collectionName,
+                         int vectorSize) {
+    }
 
     public record StorageProperties(
             Path documentsDir,

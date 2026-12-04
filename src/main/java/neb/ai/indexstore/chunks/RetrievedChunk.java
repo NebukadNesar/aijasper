@@ -5,6 +5,6 @@ public record RetrievedChunk(
             int pageNumber,
             int chunkIndex,
             String text,
-            float score
+            double score
     ) {
     }

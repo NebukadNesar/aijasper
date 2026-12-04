@@ -3,6 +3,12 @@ spring:
     name: aijaper
 
 rag:
+  # vector database
+  qdrant:
+    base-url: http://localhost:6333
+    collection-name: aijasper
+    vector-size: 384
+
   storage:
     documents-dir: "./foreingresources/files"
     index-dir: "./foreingresources/data/index"
