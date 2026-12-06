@@ -1,6 +1,15 @@
 package neb.ai.indexstore;
 
 import ai.onnxruntime.OrtException;
+import neb.ai.configuration.RagProperties;
+import neb.ai.embedding.EncodedInput;
+import neb.ai.embedding.MiniLmEmbeddingService;
+import neb.ai.embedding.TokenizerService;
+import neb.ai.indexstore.chunks.RawChunk;
+import neb.ai.indexstore.chunks.VectorChunk;
+import neb.ai.indexstore.service.DocumentIngestionService;
+import org.springframework.stereotype.Component;
+
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -15,14 +24,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
-import neb.ai.configuration.RagProperties;
-import neb.ai.embedding.EncodedInput;
-import neb.ai.embedding.MiniLmEmbeddingService;
-import neb.ai.embedding.TokenizerService;
-import neb.ai.indexstore.chunks.RawChunk;
-import neb.ai.indexstore.chunks.VectorChunk;
-import neb.ai.indexstore.service.DocumentIngestionService;
-import org.springframework.stereotype.Component;
 
 @Component
 public class IndexStore {

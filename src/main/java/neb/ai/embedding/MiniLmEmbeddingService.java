@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.OrtSession.Result;
+import neb.ai.configuration.RagProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -14,8 +15,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-
-import neb.ai.configuration.RagProperties;
 
 @Service
 public class MiniLmEmbeddingService implements AutoCloseable {
@@ -45,7 +44,7 @@ public class MiniLmEmbeddingService implements AutoCloseable {
         this.inputNames = session.getInputNames();
     }
 
-    public float[] embed(EncodedInput encoded)  {
+    public float[] embed(EncodedInput encoded) {
         Objects.requireNonNull(encoded, "encoded cannot be null");
         try {
             return embed(encoded.inputIds(), encoded.attentionMask(), encoded.tokenTypeIds());

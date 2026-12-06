@@ -1,6 +1,9 @@
 package neb.ai.runner;
 
-import ai.onnxruntime.*;
+import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtSession;
 
 import java.nio.LongBuffer;
 import java.util.Map;
@@ -9,7 +12,7 @@ import java.util.Map;
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 public class Main {
 
-     static void main(String[] args) throws OrtException {
+    static void main(String[] args) throws OrtException {
         // 1. Ortamı ve oturumu başlat
         OrtEnvironment env = OrtEnvironment.getEnvironment();
         OrtSession.SessionOptions opts = new OrtSession.SessionOptions();

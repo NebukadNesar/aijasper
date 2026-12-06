@@ -1,17 +1,18 @@
 package neb.ai.rag;
 
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Objects;
 import neb.ai.configuration.RagProperties;
+import neb.ai.indexstore.chunks.RetrievedChunk;
 import neb.ai.indexstore.service.DocumentIngestionService;
 import neb.ai.indexstore.service.DocumentRetrieverService;
-import neb.ai.indexstore.chunks.RetrievedChunk;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+
 @Component
-public class RagPipelineRunner implements CommandLineRunner {
+public class RagPipelineRunner /*implements CommandLineRunner*/ {
 
     private final RagProperties properties;
     private final DocumentIngestionService documentIngestionService;
@@ -33,7 +34,7 @@ public class RagPipelineRunner implements CommandLineRunner {
         this.ragAnswerService = Objects.requireNonNull(ragAnswerService, "ragAnswerService cannot be null");
     }
 
-    @Override
+    //@Override
     public void run(String... args) throws Exception {
         String question = "Who is Software Engineer";
 

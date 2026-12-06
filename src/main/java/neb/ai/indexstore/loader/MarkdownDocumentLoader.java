@@ -1,17 +1,16 @@
 package neb.ai.indexstore.loader;
 
+import neb.ai.configuration.RagProperties;
+import neb.ai.indexstore.DocumentType;
+import neb.ai.indexstore.chunks.RawChunk;
+import org.springframework.stereotype.Component;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
-
-import neb.ai.indexstore.chunks.RawChunk;
-import neb.ai.indexstore.DocumentType;
-import org.springframework.stereotype.Component;
-
-import neb.ai.configuration.RagProperties;
 
 /**
  * Spring {@code @Component} registered into the loader pipeline for {@link DocumentType#MD}.

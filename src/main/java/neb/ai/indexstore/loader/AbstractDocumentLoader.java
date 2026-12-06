@@ -1,5 +1,9 @@
 package neb.ai.indexstore.loader;
 
+import neb.ai.configuration.RagProperties;
+import neb.ai.indexstore.DocumentType;
+import neb.ai.indexstore.chunks.RawChunk;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,9 +14,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
-import neb.ai.configuration.RagProperties;
-import neb.ai.indexstore.DocumentType;
-import neb.ai.indexstore.chunks.RawChunk;
 
 public abstract class AbstractDocumentLoader {
 

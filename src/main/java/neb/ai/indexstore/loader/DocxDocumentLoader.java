@@ -1,11 +1,5 @@
 package neb.ai.indexstore.loader;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Objects;
 import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.DocumentType;
 import neb.ai.indexstore.chunks.RawChunk;
@@ -16,6 +10,13 @@ import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Spring {@code @Component} registered into the loader pipeline for {@link DocumentType#DOCX}.
