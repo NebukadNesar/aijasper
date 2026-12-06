@@ -45,9 +45,14 @@ public class MiniLmEmbeddingService implements AutoCloseable {
         this.inputNames = session.getInputNames();
     }
 
-    public float[] embed(EncodedInput encoded) throws OrtException {
+    public float[] embed(EncodedInput encoded)  {
         Objects.requireNonNull(encoded, "encoded cannot be null");
-        return embed(encoded.inputIds(), encoded.attentionMask(), encoded.tokenTypeIds());
+        try {
+            return embed(encoded.inputIds(), encoded.attentionMask(), encoded.tokenTypeIds());
+        } catch (Exception exception) {
+            return new float[0];
+        }
+
     }
 
     public float[] embed(long[] inputIds, long[] attentionMask, long[] tokenTypeIds) throws OrtException {

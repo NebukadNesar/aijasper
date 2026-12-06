@@ -1,58 +1,69 @@
 package neb.ai.vectorstore;
 
 import jakarta.annotation.PostConstruct;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-
 import neb.ai.configuration.RagProperties;
 import neb.ai.indexstore.chunks.RetrievedChunk;
 import neb.ai.indexstore.chunks.VectorChunk;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
 @Component
 public class QdrantVectorStore {
+
+    private static final Logger log = LoggerFactory.getLogger(QdrantVectorStore.class);
 
     private final RestClient restClient;
     private final String collectionName;
     private final int vectorSize;
 
     public QdrantVectorStore(RagProperties properties) {
-        this.collectionName = properties.qdrant().collectionName();
-        this.vectorSize = properties.qdrant().vectorSize();
+        Objects.requireNonNull(properties, "properties cannot be null");
+        RagProperties.Qdrant qdrant = Objects.requireNonNull(
+                properties.qdrant(),
+                "qdrant properties cannot be null"
+        );
+        this.collectionName = qdrant.collectionName();
+        this.vectorSize = qdrant.vectorSize();
         this.restClient = RestClient.builder()
-                .baseUrl(properties.qdrant().baseUrl())
+                .baseUrl(qdrant.baseUrl())
                 .build();
     }
 
     @PostConstruct
-    public void ensureCollection() {
+    public void ensureCollectionExists() {
         if (collectionExists()) {
             return;
         }
-        CreateCollectionRequest request = new CreateCollectionRequest(
-                new VectorConfig(vectorSize, "Dot")
+        Map<String, Object> body = Map.of(
+                "vectors", Map.of(
+                        "size", vectorSize,
+                        "distance", "Dot"
+                )
         );
         restClient.put()
                 .uri("/collections/{collection}", collectionName)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(request)
+                .body(body)
                 .retrieve()
                 .toBodilessEntity();
+        log.info("Created Qdrant collection '{}' (size={}, distance=Dot)", collectionName, vectorSize);
     }
 
     public boolean existsBySourceName(String sourceName) {
-        CountRequest request = CountRequest.forSourceName(sourceName);
-        CountResponse response = restClient.post()
+        QdrantCountRequest request = QdrantCountRequest.forSourceName(sourceName);
+        QdrantCountResponse response = restClient.post()
                 .uri("/collections/{collection}/points/count", collectionName)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
-                .body(CountResponse.class);
+                .body(QdrantCountResponse.class);
 
         return response != null
                 && response.result() != null
@@ -60,11 +71,11 @@ public class QdrantVectorStore {
     }
 
     public void deleteBySourceName(String sourceName) {
-        DeleteRequest request = DeleteRequest.forSourceName(sourceName);
+        Map<String, Object> body = Map.of("filter", sourceNameFilter(sourceName));
         restClient.post()
                 .uri("/collections/{collection}/points/delete?wait=true", collectionName)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(request)
+                .body(body)
                 .retrieve()
                 .toBodilessEntity();
     }
@@ -74,36 +85,30 @@ public class QdrantVectorStore {
             return;
         }
 
-        List<PointStruct> points = new ArrayList<>(chunks.size());
-        for (VectorChunk chunk : chunks) {
-            points.add(new PointStruct(
-                    pointId(chunk),
-                    chunk.embedding(),
-                    new ChunkPayload(
-                            chunk.sourceName(),
-                            chunk.pageNumber(),
-                            chunk.chunkIndex(),
-                            chunk.text()
-                    )
-            ));
-        }
+        List points = chunks.stream()
+                .map(this::toPointMap)
+                .toList();
 
         restClient.put()
                 .uri("/collections/{collection}/points?wait=true", collectionName)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new UpsertRequest(points))
+                .body(Map.of("points", points))
                 .retrieve()
                 .toBodilessEntity();
     }
 
     public List<RetrievedChunk> search(float[] queryVector, int limit) {
-        QueryRequest request = new QueryRequest(queryVector, limit, true);
-        QueryResponse response = restClient.post()
+        Map<String, Object> body = Map.of(
+                "query", queryVector,
+                "limit", limit,
+                "with_payload", true
+        );
+        QdrantQueryResponse response = restClient.post()
                 .uri("/collections/{collection}/points/query", collectionName)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(request)
+                .body(body)
                 .retrieve()
-                .body(QueryResponse.class);
+                .body(QdrantQueryResponse.class);
 
         if (response == null
                 || response.result() == null
@@ -111,21 +116,10 @@ public class QdrantVectorStore {
             return List.of();
         }
 
-        List<RetrievedChunk> results = new ArrayList<>(response.result().points().size());
-        for (ScoredPoint point : response.result().points()) {
-            ChunkPayload payload = point.payload();
-            if (payload == null) {
-                continue;
-            }
-            results.add(new RetrievedChunk(
-                    payload.sourceName(),
-                    payload.pageNumber(),
-                    payload.chunkIndex(),
-                    payload.text(),
-                    point.score()
-            ));
-        }
-        return results;
+        return response.result().points().stream()
+                .filter(point -> point.payload() != null)
+                .map(point -> toRetrievedChunk(point.payload(), point.score()))
+                .toList();
     }
 
     private boolean collectionExists() {
@@ -143,54 +137,45 @@ public class QdrantVectorStore {
         }
     }
 
+    private Map<String, Object> sourceNameFilter(String sourceName) {
+        return Map.of(
+                "must", List.of(
+                        Map.of(
+                                "key", "sourceName",
+                                "match", Map.of("value", sourceName)
+                        )
+                )
+        );
+    }
+
+    private Map<String, Object> toPointMap(VectorChunk chunk) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("sourceName", chunk.sourceName());
+        payload.put("pageNumber", chunk.pageNumber());
+        payload.put("chunkIndex", chunk.chunkIndex());
+        payload.put("text", chunk.text());
+
+        Map<String, Object> point = new LinkedHashMap<>();
+        point.put("id", pointId(chunk));
+        point.put("vector", chunk.embedding());
+        point.put("payload", payload);
+        return point;
+    }
+
     private String pointId(VectorChunk chunk) {
         String key = chunk.sourceName() + ":" + chunk.pageNumber() + ":" + chunk.chunkIndex();
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
-    private record CreateCollectionRequest(VectorConfig vectors) {}
-
-    private record VectorConfig(int size, String distance) {}
-
-    private record ChunkPayload(String sourceName, int pageNumber, int chunkIndex, String text) {}
-
-    private record PointStruct(String id, float[] vector, ChunkPayload payload) {}
-
-    private record UpsertRequest(List<PointStruct> points) {}
-
-    private record SourceNameFilter(List<FieldMatch> must) {
-        static SourceNameFilter of(String sourceName) {
-            return new SourceNameFilter(List.of(
-                    new FieldMatch("sourceName", new KeywordMatch(sourceName))
-            ));
-        }
+    private RetrievedChunk toRetrievedChunk(Map<String, Object> payload, double score) {
+        String sourceName = Objects.toString(payload.get("sourceName"), "");
+        int pageNumber = toInt(payload.get("pageNumber"));
+        int chunkIndex = toInt(payload.get("chunkIndex"));
+        String text = Objects.toString(payload.get("text"), "");
+        return new RetrievedChunk(sourceName, pageNumber, chunkIndex, text, score);
     }
 
-    private record FieldMatch(String key, KeywordMatch match) {}
-
-    private record KeywordMatch(String value) {}
-
-    private record CountRequest(SourceNameFilter filter, boolean exact) {
-        static CountRequest forSourceName(String sourceName) {
-            return new CountRequest(SourceNameFilter.of(sourceName), true);
-        }
+    private int toInt(Object value) {
+        return value instanceof Number number ? number.intValue() : 0;
     }
-
-    private record CountResponse(CountResult result) {}
-
-    private record CountResult(long count) {}
-
-    private record DeleteRequest(SourceNameFilter filter) {
-        static DeleteRequest forSourceName(String sourceName) {
-            return new DeleteRequest(SourceNameFilter.of(sourceName));
-        }
-    }
-
-    private record QueryRequest(float[] query, int limit, boolean with_payload) {}
-
-    private record QueryResponse(QueryResult result) {}
-
-    private record QueryResult(List<ScoredPoint> points) {}
-
-    private record ScoredPoint(double score, ChunkPayload payload) {}
 }
