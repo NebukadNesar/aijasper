@@ -12,7 +12,7 @@ rag:
   storage:
     documents-dir: "./foreingresources/files"
     index-dir: "./foreingresources/data/index"
-    reindex: false
+    reindex: true
 
   chunking:
     words-per-chunk: 180

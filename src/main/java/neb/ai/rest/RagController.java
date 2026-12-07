@@ -46,7 +46,7 @@ public class RagController {
                 .toList();
     }
 
-    @GetMapping("/ask")
+    @GetMapping("/query")
     public ResponseEntity<AskResponse> askByQuery(
             @RequestParam String question,
             @RequestParam(required = false) Integer topK,
@@ -57,6 +57,7 @@ public class RagController {
         return ask(request);
     }
 
+    @PostMapping("/ask")
     private ResponseEntity<AskResponse> ask(@RequestBody AskRequest request) throws IOException, InterruptedException {
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body cannot be null");

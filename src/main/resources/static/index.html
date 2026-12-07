@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Local RAG Assistant</title>
+    <style>
+        :root {
+          --bg: #0f172a;
+          --card: #1e293b;
+          --input-bg: #0b1220;
+          --text: #f8fafc;
+          --muted: #94a3b8;
+          --accent: #38bdf8;
+          --accent-hover: #0ea5e9;
+          --border: #334155;
+          --badge-doc: #164e63;
+          --badge-ai: #3f2e56;
+        }
+        * { box-sizing: border-box; }
+        body {
+          margin: 0;
+          font-family: system-ui, -apple-system, sans-serif;
+          background: var(--bg);
+          color: var(--text);
+          padding: 20px;
+        }
+        .container {
+          max-width: 820px;
+          margin: 0 auto;
+        }
+        .header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 16px;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+        .status {
+          font-size: 13px;
+          padding: 6px 12px;
+          border-radius: 999px;
+          background: var(--card);
+          border: 1px solid var(--border);
+          color: var(--muted);
+        }
+        .card {
+          background: var(--card);
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          padding: 16px;
+          margin-bottom: 16px;
+        }
+        .row-label {
+          font-size: 12px;
+          color: var(--muted);
+          margin-bottom: 6px;
+          display: block;
+        }
+        .chip-row {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 12px;
+        }
+        .chip {
+          background: var(--input-bg);
+          color: var(--muted);
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          padding: 5px 12px;
+          font-size: 12px;
+          cursor: pointer;
+        }
+        .chip:hover {
+          border-color: var(--accent);
+          color: var(--text);
+        }
+        .chip.active {
+          background: var(--accent);
+          color: #082f49;
+          border-color: var(--accent);
+          font-weight: 600;
+        }
+        .controls {
+          display: grid;
+          grid-template-columns: 1fr 110px auto auto;
+          gap: 10px;
+          margin-top: 10px;
+        }
+        @media (max-width: 640px) {
+          .controls { grid-template-columns: 1fr; }
+        }
+        input, textarea, button {
+          font: inherit;
+          border-radius: 8px;
+          border: 1px solid var(--border);
+          background: var(--input-bg);
+          color: var(--text);
+          padding: 10px 12px;
+        }
+        textarea {
+          width: 100%;
+          min-height: 84px;
+          resize: vertical;
+        }
+        button.primary {
+          background: var(--accent);
+          color: #082f49;
+          font-weight: 600;
+          border: none;
+          cursor: pointer;
+        }
+        button.primary:hover:not(:disabled) {
+          background: var(--accent-hover);
+        }
+        button.secondary {
+          background: transparent;
+          color: var(--muted);
+          cursor: pointer;
+        }
+        button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+        .mode-badge {
+          display: inline-block;
+          font-size: 12px;
+          padding: 4px 10px;
+          border-radius: 6px;
+          margin-bottom: 10px;
+          font-weight: 600;
+        }
+        .mode-doc {
+          background: var(--badge-doc);
+          color: #bae6fd;
+        }
+        .mode-ai {
+          background: var(--badge-ai);
+          color: #e9d5ff;
+        }
+        .answer {
+          white-space: pre-wrap;
+          line-height: 1.6;
+        }
+        .sources {
+          margin-top: 14px;
+          padding-top: 12px;
+          border-top: 1px solid var(--border);
+          font-size: 13px;
+          color: var(--muted);
+        }
+        .source-item {
+          margin-bottom: 6px;
+        }
+        .meta {
+          font-size: 12px;
+          color: var(--muted);
+          margin-top: 10px;
+        }
+        .history-title {
+          font-size: 14px;
+          color: var(--muted);
+          margin: 0 0 10px 0;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .history-item {
+          padding: 10px;
+          border-radius: 8px;
+          background: var(--input-bg);
+          border: 1px solid var(--border);
+          margin-bottom: 8px;
+          cursor: pointer;
+        }
+        .history-item:hover {
+          border-color: var(--accent);
+        }
+        .history-q {
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 4px;
+        }
+        .history-a {
+          font-size: 13px;
+          color: var(--muted);
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h2 style="margin: 0;">Local RAG Assistant</h2>
+        <div id="statusBadge" class="status">Checking connection...</div>
+    </div>
+
+    <div class="card">
+        <span class="row-label">Select category (or type a custom one on the right):</span>
+        <div class="chip-row" id="categoryChips">
+            <button type="button" class="chip active" data-cat="all">all (All)</button>
+            <button type="button" class="chip" data-cat="german">german (German)</button>
+            <button type="button" class="chip" data-cat="english">english (English)</button>
+            <button type="button" class="chip" data-cat="technical">technical (Technical)</button>
+        </div>
+
+        <span class="row-label">Quick sample prompts:</span>
+        <div class="chip-row">
+            <button type="button" class="chip quick-q" data-q="Hello!">Hello!</button>
+            <button type="button" class="chip quick-q" data-q="What does this German word mean?">German word question</button>
+            <button type="button" class="chip quick-q" data-q="Summarize the main topics in the documents.">Summarize main topics</button>
+        </div>
+
+        <form id="askForm">
+            <textarea id="question" placeholder="Type your question... (Press Ctrl+Enter or click Ask)" required></textarea>
+            <div class="controls">
+                <input id="category" type="text" value="all" placeholder="Category (e.g. all, german)" />
+                <input id="topK" type="number" min="1" max="20" value="4" title="topK" />
+                <button id="clearBtn" type="button" class="secondary">Clear</button>
+                <button id="submitBtn" type="submit" class="primary">Ask</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="resultCard" class="card" style="display: none;">
+        <div id="modeBadge" class="mode-badge"></div>
+        <div id="answerBox" class="answer"></div>
+        <div id="sourcesBox" class="sources"></div>
+        <div id="metaBox" class="meta"></div>
+    </div>
+
+    <div id="historyCard" class="card" style="display: none;">
+        <div class="history-title">
+            <span>Recent Questions</span>
+            <button id="clearHistoryBtn" type="button" class="secondary" style="padding: 4px 8px; font-size: 12px;">Clear History</button>
+        </div>
+        <div id="historyList"></div>
+    </div>
+</div>
+
+<script>
+    const statusBadge = document.getElementById("statusBadge");
+    const askForm = document.getElementById("askForm");
+    const questionInput = document.getElementById("question");
+    const categoryInput = document.getElementById("category");
+    const categoryChips = Array.from(document.querySelectorAll("#categoryChips .chip"));
+    const topKInput = document.getElementById("topK");
+    const submitBtn = document.getElementById("submitBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const resultCard = document.getElementById("resultCard");
+    const modeBadge = document.getElementById("modeBadge");
+    const answerBox = document.getElementById("answerBox");
+    const sourcesBox = document.getElementById("sourcesBox");
+    const metaBox = document.getElementById("metaBox");
+    const historyCard = document.getElementById("historyCard");
+    const historyList = document.getElementById("historyList");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    const HISTORY_KEY = "local_rag_history_v1";
+
+    function syncActiveCategoryChip(val) {
+      const normalized = (val || "all").trim().toLowerCase();
+      categoryChips.forEach(chip => {
+        chip.classList.toggle("active", chip.dataset.cat === normalized);
+      });
+    }
+
+    categoryChips.forEach(chip => {
+      chip.addEventListener("click", () => {
+        categoryInput.value = chip.dataset.cat;
+        syncActiveCategoryChip(chip.dataset.cat);
+        questionInput.focus();
+      });
+    });
+
+    categoryInput.addEventListener("input", () => {
+      syncActiveCategoryChip(categoryInput.value);
+    });
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/api/rag/check");
+        if (res.ok) {
+          statusBadge.textContent = "API Online";
+          statusBadge.style.color = "#4ade80";
+        } else {
+          statusBadge.textContent = "API Unavailable";
+        }
+      } catch (e) {
+        statusBadge.textContent = "Connection Error";
+        statusBadge.style.color = "#f87171";
+      }
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(items) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 10)));
+    }
+
+    function renderHistory() {
+      const items = loadHistory();
+      if (items.length === 0) {
+        historyCard.style.display = "none";
+        return;
+      }
+      historyCard.style.display = "block";
+      historyList.innerHTML = items.map((item, idx) => `
+        <div class="history-item" data-idx="${idx}">
+          <div class="history-q">${escapeHtml(item.question)}</div>
+          <div class="history-a">${escapeHtml(item.answer)}</div>
+        </div>
+      `).join("");
+
+      historyList.querySelectorAll(".history-item").forEach(el => {
+        el.addEventListener("click", () => {
+          const item = items[Number(el.dataset.idx)];
+          if (!item) return;
+          questionInput.value = item.question;
+          if (item.category) {
+            categoryInput.value = item.category;
+            syncActiveCategoryChip(item.category);
+          }
+          displayResponse(item.data, item.elapsedSec, item.category);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    function displayResponse(data, elapsedSec, category) {
+      resultCard.style.display = "block";
+      const hasSources = Array.isArray(data.sources) && data.sources.length > 0;
+
+      if (hasSources) {
+        modeBadge.textContent = "Document-Grounded Answer";
+        modeBadge.className = "mode-badge mode-doc";
+      } else {
+        modeBadge.textContent = "General AI Answer";
+        modeBadge.className = "mode-badge mode-ai";
+      }
+
+      answerBox.textContent = data.answer ?? "(Empty response)";
+
+      if (hasSources) {
+        sourcesBox.style.display = "block";
+        sourcesBox.innerHTML = "<strong>Sources:</strong><br/>" + data.sources.map((s, idx) => {
+          const name = s.sourceName ?? s.fileName ?? s.source ?? "Source";
+          const score = typeof s.score === "number" ? ` (score: ${s.score.toFixed(3)})` : "";
+          return `<div class="source-item">[${idx + 1}] ${escapeHtml(name)}${score}</div>`;
+        }).join("");
+      } else {
+        sourcesBox.style.display = "none";
+        sourcesBox.innerHTML = "";
+      }
+
+      metaBox.textContent = `Time: ${elapsedSec} s | Category: ${data.category ?? category}`;
+    }
+
+    document.querySelectorAll(".quick-q").forEach(btn => {
+      btn.addEventListener("click", () => {
+        questionInput.value = btn.dataset.q;
+        questionInput.focus();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      questionInput.value = "";
+      questionInput.focus();
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+    });
+
+    questionInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        askForm.requestSubmit();
+      }
+    });
+
+    askForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const question = questionInput.value.trim();
+      const category = categoryInput.value.trim() || "all";
+      const topK = Number(topKInput.value || 4);
+      if (!question) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Thinking...";
+      resultCard.style.display = "block";
+      modeBadge.textContent = "Processing...";
+      modeBadge.className = "mode-badge mode-doc";
+      answerBox.textContent = "Generating answer...";
+      sourcesBox.style.display = "none";
+      metaBox.textContent = "";
+
+      const startedAt = performance.now();
+
+      try {
+        const res = await fetch("/api/rag/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, topK, category })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText}`);
+        }
+
+        const data = await res.json();
+        const elapsedSec = ((performance.now() - startedAt) / 1000).toFixed(2);
+
+        displayResponse(data, elapsedSec, category);
+
+        const updated = [{ question, answer: data.answer ?? "", data, elapsedSec, category }, ...loadHistory()];
+        saveHistory(updated);
+        renderHistory();
+      } catch (err) {
+        modeBadge.textContent = "Error";
+        modeBadge.className = "mode-badge mode-ai";
+        answerBox.textContent = "Error occurred: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Ask";
+      }
+    });
+
+    checkHealth();
+    renderHistory();
+</script>
+</body>
+</html>
